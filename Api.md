@@ -134,7 +134,7 @@
     "verify_request" : "加密授权参数",
     "state" : "易班防跨站伪造参数"
     "parameter.typeId" : "兑换类型";
-    "parameter.sportSteps"："兑换步数";
+    "parameter.sportSteps": "兑换步数";
 }
 ```
 - 返回结果示例
