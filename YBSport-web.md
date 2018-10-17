@@ -7,6 +7,43 @@
 
 ## 异步处理
 
+### 多 Verticle 部署
+
+项目开始的时候，深受**横向切割**的思想影响，所以将他分为了两个 Verticle ，一个作为路由发送 eventBus ，一个接受并处理数据。但是实在自己思想局限，将所有的请求的处理都放在了一个 Verticle 里面，所有的数据处理都放在了一个 Verticle 里，所以造成的结果就是一个 class 十分冗长，甚至一个方法十分冗长。按照**横向切割**的思想，应该包如下：
+```text
+loginService
+  |—— LaginVerticle
+  |—— LoginDbVerticle
+infoService
+  |—— InfoVerticle
+  |—— InfoDbVerticle
+
+...
+```
+我觉得我的理解实在不够深刻，一直没有想通有多个Verticle时候如何一起部署。。。而且当时的自己过于急躁，如今看下来结构实在不忍直视。。。而异步中如何处理两个 Verticle 呢？我当初找到的办法是在确认一个部署成功后，再依次部署第二个，如下：
+
+```
+Future<String> dbVerticleDeployment = Future.future();
+        vertx.deployVerticle(new ConvertDbVerticle(), dbVerticleDeployment.completer());
+        dbVerticleDeployment.compose(id -> {
+            Future<String> convertRestVerticleDeployment = Future.future();
+            vertx.deployVerticle(
+                    ConvertRestVerticle.class.getName(),
+                    new DeploymentOptions().setInstances(1),
+                    convertRestVerticleDeployment.completer());
+            return convertRestVerticleDeployment;
+        }).setHandler(ar -> {
+            if (ar.succeeded()) {
+                startFuture.complete();
+            } else {
+                startFuture.fail(ar.cause());
+            }
+        });
+```
+而在 Application 中直接部署 Application 即可。但是不够优雅，这是 vertx 的一个官网示例，但是却还是不明白多个 Verticle 如何处理。。。希望大神解答。
+
+
+### 配置读取
 学习此框架的核心，无非就是 **事件驱动** 和 **异步处理(非阻塞)**。我一开始写的时候遇到的一个问题就是思想的转变，使用 vert.x conf 模块进行读取 json 配置文件，
 但是由于是异步的，本着学习的思想，不用 jdk 自带的读取配置文件。所以遇到的一个问题就是异步处理不关心他的结果便向下执行，我因此在 stackoverflow 上
 [提问](https://stackoverflow.com/questions/51999544/in-vert-x-why-do-static-methods-run-before-static-code-blocks)，
